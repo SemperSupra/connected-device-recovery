@@ -14,7 +14,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Try the digest-pinned public CRE build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api repos/SemperSupra/qemu-cre/actions/artifacts/17924141354/zip > craft.zip; then
+            echo "ed1c8dc4fab74ec423128bb99fd380fb0893932800fbca753d367f901125b9c8  craft.zip" | sha256sum -c -
+            mkdir -p craft-anything/target/release
+            unzip -p craft.zip craft-anything-cli > craft-anything/target/release/craft-anything-cli
+            chmod +x craft-anything/target/release/craft-anything-cli
+            echo "CRAFT_REUSED=yes" >> "$GITHUB_ENV"
+          fi
       - name: Build the locked Craft CLI
+        if: env.CRAFT_REUSED != 'yes'
         run: |
           git init craft-anything
           cd craft-anything
