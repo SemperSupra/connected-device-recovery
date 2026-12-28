@@ -38,6 +38,12 @@ class CraftContracts(unittest.TestCase):
             self.assertTrue(result["result"]["isError"])
             self.assertNotIn("sentinel", str(result))
 
+    def test_normalized_trace_contract(self):
+        from tools.compare_sensor_evidence import assess
+        summary = assess(envelope())
+        self.assertEqual(len(summary["matched"]), 6)
+        self.assertEqual(sum(summary["matched"].values()), 486)
+
     def test_transition_coverage_and_cold_start(self):
         # Independent walk over the generated sweep, including no-op transitions.
         seen = set()
