@@ -10,5 +10,6 @@ for accel in kvm tcg; do
     -debugcon "file:$accel.trace" -drive file=sensor.img,format=raw,if=ide,snapshot=on || code=$?
   test "$code" = 33
   cmp "$accel.trace" <(tr -d '\r\n' < expected.txt)
+  python3 ../../tools/sensor.py compare "$accel.trace" --json
   echo "$accel $(cat "$accel.trace")"
 done

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import graphlib
 import json
 import pathlib
 import sys
@@ -51,10 +52,22 @@ def validate_documents(campaign_root: pathlib.Path, workset_root: pathlib.Path,
             if len(ids) != len(set(ids)):
                 errors.append(f"{path}: duplicate work item id")
             known = set(ids)
+            graph = {item["id"]: item.get("blocked_by", []) for item in doc["work"]}
+            try:
+                graphlib.TopologicalSorter(graph).prepare()
+            except graphlib.CycleError as cycle:
+                errors.append(f"{path}: dependency cycle {' -> '.join(cycle.args[1])}")
+            statuses = {item["id"]: item["status"] for item in doc["work"]}
+            allowed = doc["policy"]["continue_on"]
+            if isinstance(allowed, str):
+                allowed = [allowed]
             for item in doc["work"]:
                 for dep in item.get("blocked_by", []) or []:
                     if dep not in known:
                         errors.append(f"{path}: {item['id']} blocked_by unknown item {dep}")
+                    elif (item["status"] in {"READY", "READY_LOCAL", "READY_NONLOCAL"}
+                          and statuses[dep] not in allowed):
+                        errors.append(f"{path}: {item['id']} requires {dep} in {allowed}, got {statuses[dep]}")
         except Exception as exc:
             errors.append(f"{path}: {exc}")
     return errors

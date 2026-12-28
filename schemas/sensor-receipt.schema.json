@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["capability", "source", "fixture_sha256", "events", "matched"],
+  "properties": {
+    "capability": {"const": "synthetic.level.v1"},
+    "source": {"enum": ["python", "file"]},
+    "fixture_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "matched": {"type": "boolean"},
+    "events": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["index", "command", "expected", "observed", "state"],
+        "properties": {
+          "index": {"type": "integer", "minimum": 0},
+          "command": {"enum": ["+", "-", "C", "D", "X", "R"]},
+          "expected": {"enum": ["4", "5", "6", "?", "_"]},
+          "observed": {"enum": ["4", "5", "6", "?", "_", null]},
+          "state": {"enum": ["MATCH", "MISSING", "CONTRADICTED"]}
+        },
+        "if": {"properties": {"state": {"const": "MISSING"}}},
+        "then": {"properties": {"observed": {"type": "null"}}},
+        "else": {"properties": {"observed": {"type": "string"}}}
+      }
+    }
+  },
+  "if": {"properties": {"matched": {"const": true}}},
+  "then": {"properties": {"events": {"items": {"properties": {"state": {"const": "MATCH"}}}}}},
+  "else": {"properties": {"events": {"contains": {"properties": {"state": {"enum": ["MISSING", "CONTRADICTED"]}}}}}}
+}
