@@ -6,6 +6,8 @@ This is the public/build/deploy counterpart to the private development effort. P
 
 [Try the offline synthetic sensor](docs/synthetic-sensor.md) for human-readable replay, JSON receipts and cross-platform qualification.
 
+[Run the synthetic profile refresh experiment](docs/profile-continuity.md) locally or on disposable CI runners.
+
 ## Relationship to Android Artifact Recovery
 
 Connected Device Recovery may use `SemperSupra/android-artifact-recovery` for APK/DEX/native extraction, artifact normalization, version differencing, and Android instrumentation. AAR remains an independent capability provider rather than the owner of device-specific investigations.
