@@ -35,3 +35,5 @@ fixture / specification / upstream contribution
 The project favors bounded experiments, provenance, negative results, and upstream contribution over independent reimplementation.
 
 [Check a pinned stored ZIP without extracting its contents](docs/bundle-check.md).
+
+[Replay synthetic peripheral discovery and reconnection](harness/ble/README.md#virtual-peripheral-lifecycle).

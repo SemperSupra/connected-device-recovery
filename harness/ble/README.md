@@ -44,3 +44,31 @@ Use `--target-address` instead when multiple devices advertise the same name. On
 `--passive` requests passive scanning where Bleak supports it; macOS/CoreBluetooth does not support passive mode. Active advertisement scanning may therefore be required there, but the harness still performs no GATT reads or writes.
 
 The output shape follows `schemas/trace.schema.json`.
+
+## Virtual peripheral lifecycle
+
+From the repository root with Python 3.10+ and jsonschema 4 installed, run
+
+```sh
+python -m harness.ble.virtual
+python -m harness.ble.virtual --json
+python -m harness.ble.virtual --trace fresh-after-loss
+```
+
+These commands run offline. The fixture has a fixed fictional identity and
+one read-only level descriptor. It uses the census event serializers without
+importing a radio backend. No data is read from or sent to a device.
+
+The table reports whether each case met its own expectation. COMPLETE means
+that a single virtual session supplied the expected metadata and closed
+normally. A loss, incomplete inventory, ambiguous label or descriptor change
+must not return a usable candidate. Reconnection starts with a new advertisement
+and must collect the inventory again. The test compares the last session
+against the baseline in order, preserving changed properties. Empty traces
+stay MISSING. A successful negative test is not a successful connection.
+
+For automation and agents require exit 0, schema virtual-peripheral/v1,
+scope synthetic and pass true. The trace option emits JSONL for one case and
+does not determine a verdict. The resolver accepts only an exact unique label
+in a caller-supplied catalog. It never authenticates identity or infers support
+from a prefix. A match is a catalog candidate only.
