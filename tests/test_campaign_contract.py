@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import json
 import pathlib
-import tempfile
-
-import yaml
-from tools.validate_campaign_state import validate_documents
 import subprocess
 import sys
+import tempfile
 import unittest
+
+import yaml
+
+from tools.validate_campaign_state import validate_documents
 
 
 class CampaignContractTest(unittest.TestCase):
