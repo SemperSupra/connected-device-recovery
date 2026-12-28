@@ -1,0 +1,30 @@
+name: Sensor contracts
+on:
+  push:
+    branches: [rdte/synthetic-sensor, main]
+    paths: ['tools/sensor.py', 'harness/sensor/*.txt', 'schemas/sensor-receipt.schema.json', 'tests/test_sensor.py', 'tests/test_craft_sensor.py', 'harness/diff/**', 'tools/compare_sensor_evidence.py', 'tests/test_trace_diff.py', 'schemas/trace.schema.json', 'harness/craft/*.py', 'tools/validate_campaign_state.py', '.github/workflows/sensor-contracts.yml']
+  pull_request:
+    paths: ['tools/sensor.py', 'harness/sensor/*.txt', 'schemas/sensor-receipt.schema.json', 'tests/test_sensor.py', 'tests/test_craft_sensor.py', 'harness/diff/**', 'tools/compare_sensor_evidence.py', 'tests/test_trace_diff.py', 'schemas/trace.schema.json', 'harness/craft/*.py', 'tools/validate_campaign_state.py', '.github/workflows/sensor-contracts.yml']
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-26-intel]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install PyYAML==6.0.3 jsonschema==4.25.1
+      - run: python -m unittest discover -s tests -p test_sensor.py -v
+      - run: python -m unittest discover -s tests -p test_campaign_contract.py -v
+      - run: python tools/sensor.py replay --json
+      - run: python -m unittest discover -s tests -p test_craft_sensor.py -v
+      - run: python -m unittest discover -s tests -p test_trace_diff.py -v

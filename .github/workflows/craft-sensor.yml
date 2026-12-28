@@ -1,0 +1,52 @@
+name: Craft sensor observation
+on:
+  workflow_dispatch:
+  push:
+    branches: [rdte/synthetic-sensor]
+    paths: ['harness/craft/**', '.github/workflows/craft-sensor.yml']
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Try the digest-pinned public CRE build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api repos/SemperSupra/qemu-cre/actions/artifacts/17924141354/zip > craft.zip; then
+            echo "ed1c8dc4fab74ec423128bb99fd380fb0893932800fbca753d367f901125b9c8  craft.zip" | sha256sum -c -
+            mkdir -p craft-anything/target/release
+            unzip -p craft.zip craft-anything-cli > craft-anything/target/release/craft-anything-cli
+            chmod +x craft-anything/target/release/craft-anything-cli
+            echo "CRAFT_REUSED=yes" >> "$GITHUB_ENV"
+          fi
+      - name: Build the locked Craft CLI
+        if: env.CRAFT_REUSED != 'yes'
+        run: |
+          git init craft-anything
+          cd craft-anything
+          git fetch --depth 1 https://github.com/storytold/craft-anything.git 1ef349279e543643774c152f500fd3d8a205f2ba
+          git checkout --detach FETCH_HEAD
+          echo "4c150d835986daf2fb42eb6acc41503f2678b21da4a46a0e6f3065a5dccd7e20  Cargo.lock" | sha256sum -c -
+          rustup default stable
+          cargo build --release --locked -p craft-anything-cli
+      - name: Build CRE-pinned QEMU
+        run: |
+          test -c /dev/kvm
+          sudo chown "$USER" /dev/kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y nasm ninja-build libglib2.0-dev libpixman-1-dev python3-venv
+          curl -fsSLO --retry 3 https://download.qemu.org/qemu-10.0.13.tar.xz
+          echo "4a59b74dac7ead8b162a7c4595dcbbeebe989b90c89cfe6bb4dec5447342f6fa  qemu-10.0.13.tar.xz" | sha256sum -c -
+          tar xf qemu-10.0.13.tar.xz
+          cd qemu-10.0.13
+          ./configure --target-list=x86_64-softmmu --disable-docs --disable-gtk --disable-sdl --disable-vnc --disable-spice --disable-curses --disable-opengl --disable-virglrenderer --disable-guest-agent --disable-werror
+          ninja -C build -j"$(nproc)" qemu-system-x86_64 > build.log || { tail -50 build.log; exit 1; }
+          cd ..
+      - name: Run the owned guest through Craft and compare traces
+        run: bash harness/craft/run.sh
