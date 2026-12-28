@@ -1,0 +1,49 @@
+name: Synthetic bundle integrity
+on:
+  push:
+    branches: [rdte/streaming-bundle-check, main]
+    paths: ['tools/check_bundle.py', 'tests/test_bundle_check.py', '.github/workflows/bundle-check.yml']
+  pull_request:
+    paths: ['tools/check_bundle.py', 'tests/test_bundle_check.py', '.github/workflows/bundle-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-26-intel]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s tests -p test_bundle_check.py -v
+      - name: Measure a synthetic 64 MiB payload
+        shell: python {0}
+        run: |
+          import hashlib, pathlib, sys, tempfile, tracemalloc, zipfile
+          sys.path.insert(0, str(pathlib.Path.cwd()))
+          from tools.check_bundle import check, digest, CHUNK
+          with tempfile.TemporaryDirectory() as work:
+              path = pathlib.Path(work) / "fixture.zip"
+              payload = hashlib.sha256()
+              with zipfile.ZipFile(path, "w") as archive:
+                  with archive.open("example", "w", force_zip64=True) as member:
+                      for i in range(64):
+                          block = bytes([i]) * CHUNK
+                          member.write(block)
+                          payload.update(block)
+              size = path.stat().st_size
+              with path.open("rb") as f:
+                  pin = digest(f, size)
+              tracemalloc.start()
+              verdict = check(path, dict(bytes=size, bundle_sha256=pin, member_sha256=payload.hexdigest()))
+              peak = tracemalloc.get_traced_memory()[1]
+              print(verdict, "peak_python_bytes", peak)
+              if peak >= 8 * CHUNK or list(path.parent.iterdir()) != [path]:
+                  raise SystemExit("Unexpected memory or disk growth")
