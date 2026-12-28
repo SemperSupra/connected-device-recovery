@@ -2,9 +2,9 @@ name: Sensor contracts
 on:
   push:
     branches: [rdte/synthetic-sensor, main]
-    paths: ['tools/sensor.py', 'harness/sensor/*.txt', 'schemas/sensor-receipt.schema.json', 'tests/test_sensor.py', 'tools/validate_campaign_state.py', '.github/workflows/sensor-contracts.yml']
+    paths: ['tools/sensor.py', 'harness/sensor/*.txt', 'schemas/sensor-receipt.schema.json', 'tests/test_sensor.py', 'tests/test_craft_sensor.py', 'harness/craft/*.py', 'tools/validate_campaign_state.py', '.github/workflows/sensor-contracts.yml']
   pull_request:
-    paths: ['tools/sensor.py', 'harness/sensor/*.txt', 'schemas/sensor-receipt.schema.json', 'tests/test_sensor.py', 'tools/validate_campaign_state.py', '.github/workflows/sensor-contracts.yml']
+    paths: ['tools/sensor.py', 'harness/sensor/*.txt', 'schemas/sensor-receipt.schema.json', 'tests/test_sensor.py', 'tests/test_craft_sensor.py', 'harness/craft/*.py', 'tools/validate_campaign_state.py', '.github/workflows/sensor-contracts.yml']
 permissions:
   contents: read
 jobs:
@@ -26,3 +26,4 @@ jobs:
       - run: python -m unittest discover -s tests -p test_sensor.py -v
       - run: python -m unittest discover -s tests -p test_campaign_contract.py -v
       - run: python tools/sensor.py replay --json
+      - run: python -m unittest discover -s tests -p test_craft_sensor.py -v
