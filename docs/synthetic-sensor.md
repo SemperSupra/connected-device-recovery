@@ -65,3 +65,39 @@ jsonschema installed.
 ```sh
 python -m unittest discover -s tests -p test_sensor.py -v
 ```
+
+## Direct Craft observation
+
+The [Craft workflow](../.github/workflows/craft-sensor.yml) uses the known
+public CRE CLI build after verifying the archive digest. If unavailable, it
+builds the pinned source with the locked dependencies. QEMU is built from
+the same pinned release as the standalone guest workflow.
+
+The disposable runner registers a single zero-input MCP tool, observe.
+It accepts no paths, commands or targets. The workflow verifies a clean-room
+refusal before invoking the provider with explicit run consent on the
+synthetic guest. The provider does not read the expected trace. It emits
+the boot image digest, commands and observed output for each fresh boot.
+No external devices or accounts are involved.
+
+The three cases exercise the 20-command baseline, a 216-command sweep over
+all 36 combinations of level, connectivity and operation, and seven steps
+after cold start. Each runs under both KVM and TCG. The restart case leaves
+the device disconnected through an attempted read, then reconnects at the
+previous level. The guest boots anew between cases.
+
+For offline review, save the JSON portion of the CDR_RECEIPT log line as
+sensor-evidence.json. From the repository root with jsonschema installed run
+
+```sh
+python -m harness.craft.check sensor-evidence.json
+python -m tools.compare_sensor_evidence sensor-evidence.json
+```
+
+The first command compares the actual trace against the reference model.
+The second validates normalized CDR observations and checks ordered equality
+with the [trace comparator](../harness/diff/README.md). Synthetic timestamps
+encode position. Missing, contradictory or incomplete inputs fail the check.
+These tools verify consistency. Verify the originating workflow run, commit
+and provider separately before accepting evidence. A simulated sensor cannot
+establish hardware fidelity or qualify a commercial device.
