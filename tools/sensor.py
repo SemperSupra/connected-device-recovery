@@ -14,7 +14,7 @@ CAPABILITY = {
     "commands": ACTIONS, "levels": [4, 5, 6], "initial": 5,
     "symbols": {"_": "offline", "?": "invalid command"},
     "operations": {"describe": "show contract", "replay": "run Python model",
-                   "compare": "check one trace file", "provider": "read CRE summary"},
+                   "compare": "check one trace file", "history": "verify ordered receipt array", "provider": "read CRE summary"},
     "exit": {"0": "match or description", "1": "unresolved", "2": "bad input"},
     "receipt_schema": "schemas/sensor-receipt.schema.json",
 }
@@ -78,6 +78,28 @@ def provider(summary):
                 accel=guest["accel"], sensor_result="UNKNOWN")
 
 
+def history(records, commands, expected):
+    """Check one explicitly ordered series without modifying its source receipts."""
+    if not isinstance(records, list) or not records:
+        raise ValueError("supply a nonempty array of receipts from one source")
+    chain = []
+    for record in records:
+        source = record["source"]
+        if source not in ("file", "python") or source != records[0]["source"]:
+            raise ValueError("mixed or unknown sources")
+        actual = "".join("." if e["observed"] is None else e["observed"]
+                         for e in record["events"])
+        if source == "python" and actual != "".join(replay(commands)):
+            raise ValueError("Python receipt does not replay")
+        canonical = json.dumps(record, sort_keys=True)
+        if canonical != json.dumps(compare(commands, expected, actual, source), sort_keys=True):
+            raise ValueError("receipt does not match fixture and observations")
+        chain.append({"sha256": hashlib.sha256(canonical.encode()).hexdigest(),
+                      "state": "SUPERSEDED", "matched": record["matched"]})
+    chain[-1]["state"] = "CURRENT"
+    return {"history": chain, "matched": records[-1]["matched"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=CAPABILITY["operations"])
@@ -85,8 +107,8 @@ def main():
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
-        if bool(args.path) != (args.operation in ("provider", "compare")):
-            raise ValueError("only compare and provider require a file")
+        if bool(args.path) != (args.operation in ("provider", "compare", "history")):
+            raise ValueError("compare, history and provider require a file")
         if args.operation == "describe":
             result = CAPABILITY
         elif args.operation == "provider":
@@ -94,9 +116,12 @@ def main():
         else:
             commands, expected = [(FIXTURE / name).read_text(encoding="ascii").rstrip("\n")
                                   for name in ("commands.txt", "expected.txt")]
-            actual = (args.path.read_text(encoding="ascii").removesuffix("\n")
-                      if args.path else "".join(replay(commands)))
-            result = compare(commands, expected, actual, "file" if args.path else "python")
+            if args.operation == "history":
+                result = history(json.loads(args.path.read_text(encoding="utf-8")), commands, expected)
+            else:
+                actual = (args.path.read_text(encoding="ascii").removesuffix("\n")
+                          if args.path else "".join(replay(commands)))
+                result = compare(commands, expected, actual, "file" if args.path else "python")
     except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
         print(json.dumps({"error": str(exc)}), file=sys.stderr)
         return 2

@@ -60,6 +60,22 @@ class Sensor(unittest.TestCase):
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.validate(result, self.schema)
 
+    def test_supersession_and_tampering(self):
+        with tempfile.TemporaryDirectory() as folder:
+            trace = Path(folder) / "trace"
+            trace.write_text(".4")
+            first = json.loads(self.cli("compare", str(trace), "--json", code=1))
+            current = json.loads(self.cli("compare", "harness/sensor/expected.txt", "--json"))
+            trace.write_text(json.dumps([first, current]))
+            chain = json.loads(self.cli("history", str(trace), "--json"))["history"]
+            self.assertEqual([e["state"] for e in chain], ["SUPERSEDED", "CURRENT"])
+            self.assertFalse(chain[0]["matched"])
+            trace.write_text(json.dumps([current, first]))
+            self.cli("history", str(trace), code=1)
+            first["matched"] = True
+            trace.write_text(json.dumps([first, current]))
+            self.cli("history", str(trace), code=2)
+
     def test_errors(self):
         with tempfile.TemporaryDirectory() as folder:
             trace = Path(folder) / "trace"
