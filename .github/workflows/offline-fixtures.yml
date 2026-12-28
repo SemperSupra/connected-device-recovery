@@ -1,0 +1,26 @@
+name: Synthetic frame and room observations
+on:
+  push:
+    branches: [rdte/offline-observation-fixtures, main]
+    paths: ['harness/offline/**', 'tests/test_offline_fixtures.py', '.github/workflows/offline-fixtures.yml']
+  pull_request:
+    paths: ['harness/offline/**', 'tests/test_offline_fixtures.py', '.github/workflows/offline-fixtures.yml']
+permissions:
+  contents: read
+jobs:
+  observations:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-26-intel]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s tests -p test_offline_fixtures.py -v
+      - run: python -m harness.offline.fixtures --json
