@@ -1,0 +1,40 @@
+name: Synthetic sensor
+on:
+  push:
+    branches: [rdte/synthetic-sensor]
+    paths: ['harness/sensor/**', '.github/workflows/synthetic-sensor.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [qemu, android]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require hardware acceleration
+        run: |
+          test -c /dev/kvm
+          sudo chown "$USER" /dev/kvm
+      - name: Test two fresh Android runtime processes
+        if: matrix.runtime == 'android'
+        run: bash harness/sensor/android.sh
+      - name: Build pinned QEMU and compare both accelerators
+        if: matrix.runtime == 'qemu'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y nasm ninja-build libglib2.0-dev libpixman-1-dev python3-venv
+          curl -fsSLO --retry 3 https://download.qemu.org/qemu-10.0.13.tar.xz
+          echo "4a59b74dac7ead8b162a7c4595dcbbeebe989b90c89cfe6bb4dec5447342f6fa  qemu-10.0.13.tar.xz" | sha256sum -c -
+          tar xf qemu-10.0.13.tar.xz
+          cd qemu-10.0.13
+          ./configure --target-list=x86_64-softmmu --disable-docs --disable-gtk --disable-sdl --disable-vnc --disable-spice --disable-curses --disable-opengl --disable-virglrenderer --disable-guest-agent --disable-werror
+          ninja -C build -j"$(nproc)" qemu-system-x86_64 > build.log || { tail -50 build.log; exit 1; }
+          cd ..
+          bash harness/sensor/guest.sh "$PWD/qemu-10.0.13/build/qemu-system-x86_64"
